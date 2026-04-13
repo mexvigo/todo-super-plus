@@ -91,7 +91,12 @@ localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
 function downloadArchive() {
 try {
 const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
-if (archive.length === 0) return;
+if (archive.length === 0) {
+const orig = downloadBtn.textContent;
+downloadBtn.textContent = 'NO ITEMS';
+setTimeout(() => { downloadBtn.textContent = orig; }, 1500);
+return;
+}
 let csv = 'Task,Date Completed\n';
 archive.forEach(item => {
 const escaped = item.text.includes(',') || item.text.includes('"') || item.text.includes('\n')
