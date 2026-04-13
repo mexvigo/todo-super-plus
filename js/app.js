@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'todo-super-plus';
+const ARCHIVE_KEY = 'todo-super-plus-archive';
 const ruledArea = document.getElementById('ruled-area');
 const newItemInput = document.getElementById('new-item');
 const ripBtn = document.getElementById('rip-btn');
@@ -8,6 +9,7 @@ const ripWipe = document.getElementById('rip-wipe');
 const pageDateEl = document.getElementById('page-date');
 const soundBtn = document.getElementById('sound-btn');
 const undoBtn = document.getElementById('undo-btn');
+const downloadBtn = document.getElementById('download-btn');
 let todos = [];
 let soundEnabled = true;
 let previousTodos = null;
@@ -32,6 +34,7 @@ soundBtn.textContent = soundEnabled ? 'SND:ON' : 'SND:OFF';
 soundBtn.classList.toggle('muted', !soundEnabled);
 });
 undoBtn.addEventListener('click', undoRip);
+downloadBtn.addEventListener('click', downloadArchive);
 }
 function addTodo(text) {
 const todo = {
@@ -54,6 +57,7 @@ if (!el) return;
 if (todo.done) {
 el.classList.add('done');
 addJaggedCrossOut(el);
+archiveCompleted(todo.text);
 } else {
 el.classList.remove('done');
 const svg = el.querySelector('.cross-out-svg');
@@ -73,16 +77,52 @@ el.remove();
 }, 150);
 }
 }
+function archiveCompleted(text) {
+try {
+const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+const now = new Date();
+const m = (now.getMonth() + 1).toString().padStart(2, '0');
+const d = now.getDate().toString().padStart(2, '0');
+const y = now.getFullYear();
+archive.push({ text: text, date: m + '/' + d + '/' + y });
+localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
+} catch (e) {}
+}
+function downloadArchive() {
+try {
+const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+if (archive.length === 0) return;
+let csv = 'Task,Date Completed\n';
+archive.forEach(item => {
+const escaped = item.text.includes(',') || item.text.includes('"') || item.text.includes('\n')
+? '"' + item.text.replace(/"/g, '""') + '"' : item.text;
+csv += escaped + ',' + item.date + '\n';
+});
+const blob = new Blob([csv], { type: 'text/csv' });
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+const now = new Date();
+a.download = 'completed-todos-' + now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + '.csv';
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+URL.revokeObjectURL(url);
+} catch (e) {}
+}
 function addJaggedCrossOut(el) {
 const textEl = el.querySelector('.todo-text');
 if (!textEl || textEl.querySelector('.cross-out-svg')) return;
 const w = textEl.offsetWidth + 8;
 const h = textEl.offsetHeight;
-const midY = h / 2;
+const lineHeight = parseFloat(getComputedStyle(textEl).lineHeight) || 24;
+const numLines = Math.max(1, Math.round(h / lineHeight));
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 svg.classList.add('cross-out-svg');
 svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
 svg.setAttribute('preserveAspectRatio', 'none');
+for (let row = 0; row < numLines; row++) {
+const midY = (row + 0.5) * lineHeight;
 const step = 6 + Math.floor(Math.random() * 6);
 const points1 = [];
 const points2 = [];
@@ -108,6 +148,7 @@ line2.setAttribute('stroke-linecap', 'square');
 line2.setAttribute('stroke-linejoin', 'bevel');
 svg.appendChild(line1);
 svg.appendChild(line2);
+}
 textEl.appendChild(svg);
 }
 function renderAll() {
